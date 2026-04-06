@@ -1,0 +1,27 @@
+/* ── Active sentence (while reading) ── */
+.tts-active {
+  background-color: var(--tts-highlight-bg, rgba(255, 213, 0, 0.38));
+  text-decoration: underline;
+  text-decoration-color: var(--color-accent, #7c6af7);
+  text-underline-offset: 3px;
+  border-radius: 3px;
+  padding: 0 2px;
+  transition: background-color 0.12s ease;
+}
+
+/* ── Start-position marker (clicked paragraph, before play) ── */
+.tts-start-marker {
+  border-left: 3px solid var(--color-accent, #7c6af7);
+  padding-left: 8px !important;
+  margin-left: -11px;
+}
+
+/* ── Sentence spans: pointer cursor + subtle hover while playing ── */
+.tts-sentence {
+  cursor: pointer;
+}
+
+.tts-sentence:not(.tts-active):hover {
+  background-color: rgba(128, 128, 128, 0.1);
+  border-radius: 2px;
+}

@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+
+# Obsidian plugin user data (personal settings, not source)
+data.json
+
+# macOS metadata
+.DS_Store
+**/.DS_Store
+
+# Build artifacts (source maps)
+*.map
+
+# Editor
+.vscode/
+.idea/

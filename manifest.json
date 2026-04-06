@@ -1,0 +1,9 @@
+{
+  "id": "tts-reader",
+  "name": "TTS Reader",
+  "version": "1.0.0",
+  "minAppVersion": "1.1.0",
+  "description": "Read notes aloud with macOS 'say', highlighting the current sentence.",
+  "author": "mumu",
+  "isDesktopOnly": true
+}
