@@ -220,25 +220,30 @@ class SpeechEngine {
 // ─── Playback Controller ────────────────────────────────────────────────────
 
 class PlaybackController {
-  /** Flat list of sentence chunks. The plugin extends this via loadMore(). */
-  readonly chunks: Chunk[] = [];
+  /**
+   * Shared reference to the plugin's chunks array.
+   * loadMore() appends to this same array so the play loop sees new items
+   * immediately — no copying, no separate array.
+   */
+  readonly chunks: Chunk[];
 
   private index = 0;
   private state: PlayState = "stopped";
   private engine = new SpeechEngine();
   private jumpIndex: number | null = null;
 
-  /** Called by the play loop when it is running low on chunks. */
   private loadMore: (() => Promise<boolean>) | null = null;
 
   private readonly settings: TTSSettings;
   private readonly onStateChange: (s: PlayState) => void;
 
   constructor(
+    chunks: Chunk[],                          // shared reference from the plugin
     settings: TTSSettings,
     onStateChange: (s: PlayState) => void,
     loadMore: () => Promise<boolean>,
   ) {
+    this.chunks = chunks;                     // store the reference, not a copy
     this.settings = settings;
     this.onStateChange = onStateChange;
     this.loadMore = loadMore;
@@ -470,8 +475,9 @@ export default class TTSReaderPlugin extends Plugin {
     }
     clearStartMarkers();
 
-    // ── Create controller ─────────────────────────────────────────────────
+    // ── Create controller — pass chunks by reference so loadMore() appends ──
     this.controller = new PlaybackController(
+      chunks,                                 // shared array reference
       this.settings,
       state => {
         this.updateUI(state);
@@ -483,8 +489,6 @@ export default class TTSReaderPlugin extends Plugin {
       loadMore,
     );
 
-    // Give the controller access to the shared chunks array
-    chunks.forEach(c => this.controller!.chunks.push(c));
     this.controller.setStartIndex(startIndex);
     this.controller.play();
   }

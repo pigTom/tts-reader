@@ -216,15 +216,13 @@ var SpeechEngine = class {
   }
 };
 var PlaybackController = class {
-  constructor(settings, onStateChange, loadMore) {
-    /** Flat list of sentence chunks. The plugin extends this via loadMore(). */
-    this.chunks = [];
+  constructor(chunks, settings, onStateChange, loadMore) {
     this.index = 0;
     this.state = "stopped";
     this.engine = new SpeechEngine();
     this.jumpIndex = null;
-    /** Called by the play loop when it is running low on chunks. */
     this.loadMore = null;
+    this.chunks = chunks;
     this.settings = settings;
     this.onStateChange = onStateChange;
     this.loadMore = loadMore;
@@ -436,6 +434,8 @@ var TTSReaderPlugin = class extends import_obsidian.Plugin {
     }
     clearStartMarkers();
     this.controller = new PlaybackController(
+      chunks,
+      // shared array reference
       this.settings,
       (state) => {
         this.updateUI(state);
@@ -449,7 +449,6 @@ var TTSReaderPlugin = class extends import_obsidian.Plugin {
       },
       loadMore
     );
-    chunks.forEach((c) => this.controller.chunks.push(c));
     this.controller.setStartIndex(startIndex);
     this.controller.play();
   }
