@@ -25,3 +25,14 @@
   background-color: rgba(128, 128, 128, 0.1);
   border-radius: 2px;
 }
+
+/* ── Mode toggle button — active (Play Mode) ── */
+.tts-mode-active {
+  color: var(--color-accent, #7c6af7) !important;
+}
+
+/* ── Play button — dimmed in Writing Mode ── */
+.tts-btn-disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}

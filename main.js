@@ -318,31 +318,87 @@ var TTSReaderPlugin = class extends import_obsidian.Plugin {
     this.controller = null;
     this.activePreviewEl = null;
     this.startMarkerText = null;
+    /**
+     * false = Writing mode (default): plugin is silent, clicks pass through normally.
+     * true  = Play mode: click-to-mark, jump, pause, and play controls all active.
+     */
+    this.playModeEnabled = false;
   }
   async onload() {
     await this.loadSettings();
     this.applyHighlightColor();
-    this.ribbonBtn = this.addRibbonIcon(
-      "volume-2",
-      "TTS Reader: Play / Pause",
-      () => this.togglePlayPause()
+    this.ribbonModeBtn = this.addRibbonIcon(
+      "volume-x",
+      "TTS Reader: Writing Mode \u2014 click to enable Play Mode",
+      () => this.toggleMode()
+    );
+    this.ribbonPlayBtn = this.addRibbonIcon(
+      "play",
+      "TTS Reader: Play (enable Play Mode first)",
+      () => {
+        if (this.playModeEnabled)
+          this.togglePlayPause();
+      }
     );
     this.statusBar = this.addStatusBarItem();
-    this.addCommand({ id: "tts-play-pause", name: "Play / Pause", callback: () => this.togglePlayPause() });
-    this.addCommand({ id: "tts-stop", name: "Stop", callback: () => this.stopReading() });
-    this.addCommand({ id: "tts-clear-mark", name: "Clear start marker", callback: () => this.clearStartMark() });
+    this.addCommand({
+      id: "tts-toggle-mode",
+      name: "Toggle Writing / Play Mode",
+      callback: () => this.toggleMode()
+    });
+    this.addCommand({
+      id: "tts-play-pause",
+      name: "Play / Pause",
+      callback: () => {
+        if (this.playModeEnabled)
+          this.togglePlayPause();
+      }
+    });
+    this.addCommand({
+      id: "tts-stop",
+      name: "Stop",
+      callback: () => {
+        if (this.playModeEnabled)
+          this.stopReading();
+      }
+    });
+    this.addCommand({
+      id: "tts-clear-mark",
+      name: "Clear start marker",
+      callback: () => this.clearStartMark()
+    });
     this.registerDomEvent(document, "click", (e) => this.handleClick(e));
     this.addSettingTab(new TTSSettingTab(this.app, this));
-    this.updateUI("stopped");
-    console.log("[TTS Reader] loaded");
+    this.renderModeUI();
+    this.renderPlayUI("stopped");
+    console.log("[TTS Reader] loaded \u2014 Writing Mode");
   }
   onunload() {
     this.stopReading();
     console.log("[TTS Reader] unloaded");
   }
+  // ── Mode toggle ───────────────────────────────────────────────────────────
+  toggleMode() {
+    var _a, _b;
+    this.playModeEnabled = !this.playModeEnabled;
+    if (!this.playModeEnabled) {
+      this.stopReading();
+      clearStartMarkers();
+      this.startMarkerText = null;
+    }
+    this.renderModeUI();
+    this.renderPlayUI((_b = (_a = this.controller) == null ? void 0 : _a.getState()) != null ? _b : "stopped");
+    new import_obsidian.Notice(
+      this.playModeEnabled ? "TTS Reader: Play Mode \u2014 click a paragraph to set start, then press \u25B6" : "TTS Reader: Writing Mode",
+      2e3
+    );
+    console.log(`[TTS Reader] switched to ${this.playModeEnabled ? "Play" : "Writing"} Mode`);
+  }
   // ── Click handler ─────────────────────────────────────────────────────────
   handleClick(e) {
     var _a, _b, _c, _d, _e;
+    if (!this.playModeEnabled)
+      return;
     const target = e.target;
     if (!target.closest(".markdown-reading-view"))
       return;
@@ -370,7 +426,7 @@ var TTSReaderPlugin = class extends import_obsidian.Plugin {
       this.startMarkerText = text.slice(0, 120);
       clearStartMarkers();
       block.classList.add("tts-start-marker");
-      new import_obsidian.Notice("TTS Reader: will start from here \u2014 press Play \u25B6", 2e3);
+      new import_obsidian.Notice("TTS Reader: will start from here \u2014 press \u25B6", 2e3);
     }
   }
   // ── Playback ──────────────────────────────────────────────────────────────
@@ -435,10 +491,9 @@ var TTSReaderPlugin = class extends import_obsidian.Plugin {
     clearStartMarkers();
     this.controller = new PlaybackController(
       chunks,
-      // shared array reference
       this.settings,
       (state) => {
-        this.updateUI(state);
+        this.renderPlayUI(state);
         if (state === "stopped") {
           if (this.activePreviewEl) {
             unwrapSentences(this.activePreviewEl);
@@ -467,17 +522,39 @@ var TTSReaderPlugin = class extends import_obsidian.Plugin {
     clearStartMarkers();
     new import_obsidian.Notice("TTS Reader: start marker cleared.", 1500);
   }
-  // ── UI ────────────────────────────────────────────────────────────────────
-  updateUI(state) {
-    const label = { playing: "\u25B6 Reading\u2026", paused: "\u23F8 Paused", stopped: "" };
+  // ── UI rendering ──────────────────────────────────────────────────────────
+  /** Render the mode toggle button based on playModeEnabled. */
+  renderModeUI() {
+    if (this.playModeEnabled) {
+      (0, import_obsidian.setIcon)(this.ribbonModeBtn, "volume-2");
+      this.ribbonModeBtn.setAttribute("aria-label", "TTS Reader: Play Mode \u2014 click to return to Writing Mode");
+      this.ribbonModeBtn.addClass("tts-mode-active");
+    } else {
+      (0, import_obsidian.setIcon)(this.ribbonModeBtn, "volume-x");
+      this.ribbonModeBtn.setAttribute("aria-label", "TTS Reader: Writing Mode \u2014 click to enable Play Mode");
+      this.ribbonModeBtn.removeClass("tts-mode-active");
+    }
+  }
+  /** Render the play button and status bar based on current playback state. */
+  renderPlayUI(state) {
+    if (!this.playModeEnabled) {
+      (0, import_obsidian.setIcon)(this.ribbonPlayBtn, "play");
+      this.ribbonPlayBtn.setAttribute("aria-label", "TTS Reader: Play (enable Play Mode first)");
+      this.ribbonPlayBtn.addClass("tts-btn-disabled");
+      this.statusBar.setText("");
+      return;
+    }
+    this.ribbonPlayBtn.removeClass("tts-btn-disabled");
+    const icon = { playing: "pause", paused: "play", stopped: "play" };
     const tip = {
-      playing: "TTS Reader \u2014 click to pause",
-      paused: "TTS Reader \u2014 click to resume",
-      stopped: "TTS Reader \u2014 click to start reading"
+      playing: "TTS Reader: Pause",
+      paused: "TTS Reader: Resume",
+      stopped: "TTS Reader: Play"
     };
+    const label = { playing: "\u25B6 Reading\u2026", paused: "\u23F8 Paused", stopped: "" };
+    (0, import_obsidian.setIcon)(this.ribbonPlayBtn, icon[state]);
+    this.ribbonPlayBtn.setAttribute("aria-label", tip[state]);
     this.statusBar.setText(label[state]);
-    this.ribbonBtn.setAttribute("aria-label", tip[state]);
-    this.ribbonBtn.toggleClass("tts-ribbon-active", state === "playing");
   }
   applyHighlightColor() {
     document.documentElement.style.setProperty("--tts-highlight-bg", this.settings.highlightBg);
